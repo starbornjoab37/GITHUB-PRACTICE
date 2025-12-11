@@ -1,0 +1,74 @@
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+import time
+import pandas as pd
+
+# -------------------------------
+# STEP 1: Load contacts
+# -------------------------------
+df = pd.read_csv("contacts.csv")
+
+# Group links for ONLY Year 2, 4, 5
+group_links = {
+    2: "https://chat.whatsapp.com/Jbf3PsgxjlF5DyvPIHmiyj?mode=hqrt2",  # YR 2
+    4: "https://chat.whatsapp.com/DNwxlGD7OrmFNS92J3Z2uq?mode=hqrt2",  # YR 4
+    5: "https://chat.whatsapp.com/CjVdbNUeBCCFf200AA7TMC?mode=hqrt2"   # YR 5
+}
+
+# -------------------------------
+# STEP 2: Open WhatsApp Web
+# -------------------------------
+driver = webdriver.Chrome()
+driver.get("https://web.whatsapp.com")
+input("Scan QR code, then press Enter here...")
+
+time.sleep(10)
+
+# -------------------------------
+# STEP 3: Send messages
+# -------------------------------
+for index, row in df.iterrows():
+
+    # Skip if "Joined" column is Yes
+    if "Joined" in df.columns and str(row["Joined"]).strip().lower() == "yes":
+        print(f"Skipping {row['Phone']} – already joined.")
+        continue
+
+    phone = row["Phone"]
+    year = int(row["Year"])
+    link = group_links.get(year)
+
+    # Skip years not in 2, 4, 5
+    if not link:
+        continue
+
+    message = (
+        f"Hello {row['Name']}, if you haven't joined your Year {year} ACES WhatsApp group, "
+        f"use this link: {link}"
+    )
+
+    # Open chat
+    url = f"https://web.whatsapp.com/send?phone={phone}&text={message}"
+    driver.get(url)
+    time.sleep(8)
+
+    try:
+        send_btn = driver.find_element(By.XPATH, '//button[@data-testid="compose-btn-send"]')
+        send_btn.click()
+
+        # Mark as joined → No (invite sent)
+        df.at[index, "Joined"] = "Invite Sent"
+
+        print(f"Message sent to {phone}")
+        time.sleep(3)
+
+    except Exception as e:
+        print(f"Failed to send to {phone}: {e}")
+        continue
+
+# -------------------------------
+# STEP 4: Export updated sheet
+# -------------------------------
+df.to_csv("updated_contacts.csv", index=False)
+print("Done! Updated Google Sheet saved as updated_contacts.csv")
